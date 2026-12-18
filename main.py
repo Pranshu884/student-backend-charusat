@@ -13,9 +13,9 @@ connection=psycopg2.connect(
 )
 
 class Student(BaseModel):
-    id:int
-    name:str
-    course:str   
+    id:int = None
+    name:str = None
+    course:str = None
 
 #Get all students
 @app.get('/students')
@@ -74,7 +74,7 @@ def health_check():
 def update__student_record(id :int,student : Student):
     try:
         cursor=connection.cursor()
-        cursor.execute("UPDATE STUDENTS SET id=%s,name=%s,course=%s WHERE id=%s",(student.id,student.name,student.course,id))
+        cursor.execute("UPDATE students SET id=%s,name=%s,course=%s WHERE id=%s",(student.id,student.name,student.course,id))
         if(cursor.rowcount == 0):
             cursor.close()
             raise HTTPException(status_code=404,detail="Invalid ID")
@@ -83,3 +83,43 @@ def update__student_record(id :int,student : Student):
         raise HTTPException(status_code=200,detail="Record updated successfully")
     except psycopg2.IntegrityError:
         raise HTTPException(status_code=400,detail="New ID already exists")
+
+
+#Partial Update
+@app.patch('/students/{id}')
+def partial_update(id :int,student : Student):
+        cursor=connection.cursor()
+        if(student.id != None):
+            cursor.execute("UPDATE students SET id=%s WHERE id=%s",(student.id,id))
+        if(student.name != None):
+            cursor.execute("UPDATE students SET name=%s WHERE id=%s",(student.name,id))
+        if(student.course != None):
+            cursor.execute("UPDATE students SET course=%s WHERE id=%s",(student.course,id))
+        if(cursor.rowcount == 0):
+            cursor.close()
+            raise HTTPException(status_code=404,detail="Invalid ID")
+        connection.commit()
+        cursor.close()
+        raise HTTPException(status_code=200,detail="Record Partially Updated")
+
+
+#Delete Student Record
+@app.delete('/students/{id}')
+def delete_student_record(id: int):
+    try:
+        cursor = connection.cursor()
+        cursor.execute("DELETE FROM students WHERE id=%s", (id,))
+
+        if cursor.rowcount == 0:
+            cursor.close()
+            raise HTTPException(status_code=404, detail="Invalid ID")
+
+        connection.commit()
+        cursor.close()
+        return {"detail": "Record deleted successfully"}
+
+    except psycopg2.Error:
+        connection.rollback()
+        cursor.close()
+        raise HTTPException(status_code=500, detail="Database error")
+
